@@ -1,5 +1,5 @@
 pkgname=cloudflared
-pkgver=2026.11.2
+pkgver=2026.12.0
 pkgrel=0
 pkgdesc="Cloudflare Tunnel client"
 url="https://github.com/cloudflare/cloudflared"
@@ -48,7 +48,7 @@ package() {
 }
 
 sha512sums="
-277bda93f89c0b49a15b9ba0c7cd55a0bcc29054629311ca1726d052d97dd0fe2904592e7d2a6a96a711148ccf965d7a8f58b90216cb33b2f0a9411f2b068886  cloudflared-2026.11.2.tar.gz
+cb31b445454db192981827bda96e461d4525462d82ab4669e8523d7afd94c972de2e34d08d67c0088e83a02c08ed7d95a7d0fa3afd8e7bd43f043aaae11aac3e  cloudflared-2026.12.0.tar.gz
 7dab700d8bf85cc3a8ebffe4e143d7811d861e15dd3540d957d2fb1299ad212fc5707516338bd302a0c9389a1f3a6649831f3a59569a7d70c324b2389bfc2c06  goflags.patch
 ba4038ee0c59e3c4293df8df718516e1695e7700b54e3a7ea15edbd1a7ab8c7a4665a5eeb68bc5287a3fbb398b672138d3b4b984c4970dec4b664eab6ea28e97  config.yml
 9ac541c70bba0bdaf136a7a7d8e1d6b8486488a66075ea7fcd7b6718aafe7decd27ad56a3eb8ddcb6e95975f09704de7e148572e3042a6c3a9138c214312a2fb  cloudflared.initd
