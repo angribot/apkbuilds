@@ -1,5 +1,5 @@
 pkgname=zerostack
-pkgver=1.8.6
+pkgver=1.8.7
 pkgrel=0
 pkgdesc="Minimalistic coding agent written in Rust"
 url="https://github.com/gi-dellav/zerostack"
@@ -44,5 +44,5 @@ package() {
 }
 
 sha512sums="
-083ae0ddae5e1ec2a5ebdf01bd41d6ae5f9a0cb047a25e5327a4f1bb4dd6d1daab3e9be325e15b85d2c5a5a3c76a24ddaf33b4670249e5657733073eab8f4ba6  zerostack-1.8.6.tar.gz
+c31813c4eeb03befb45a5a1ee3c84b14a759e1606fd54709c52354b175ca9d1cd06c72a53c0559ab5b67736bda8d66d0161e587f47c140079c5795fba1f68c05  zerostack-1.8.7.tar.gz
 "
