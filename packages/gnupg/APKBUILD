@@ -2,7 +2,7 @@
 # Contributor: Jakub Jirutka <jakub@jirutka.cz>
 # Maintainer: Natanael Copa <ncopa@alpinelinux.org>
 pkgname=gnupg
-pkgver=2.5.24
+pkgver=2.5.25
 pkgrel=0
 pkgdesc="GNU Privacy Guard 2 - meta package for full GnuPG suite"
 url="https://www.gnupg.org/"
@@ -245,7 +245,7 @@ utils() {
 }
 
 sha512sums="
-c60b0c105ef710defec5b23d6c1382ae8adabc3207917fb484960b1c37ae7b542da2ece5eafaa5d53fa13485647b52c2d371fe099e5600aba4c84e7d83ceb1df  gnupg-2.5.24.tar.bz2
+54e4344f0e44dd3519e472b84b2f191ad7988649f1e77ab5ded1a2a7bb95c2df95fd4a1811b74fbb12153eb63e44e6b4d1ba79ab57678694962105ab39d6c2ca  gnupg-2.5.25.tar.bz2
 d932e688ec81c1d98ba4a23bfbaea41cc91a49b43a6d31845af0a26c5170400f9f24599d4fa746d4e88673d940d52702947986c56c4458ae5b30173cafa40602  0001-include-unistd.patch
 18004e52925b1f03e67a29a3d43b39e8119cf3426cdad4136824b932ad906ac499b4ceb3d7573177a9f16410d3b80c8f0e4bcdc54dd284f3f803a2cef609ad01  0020-avoid-regenerating-defsincdate-use-shipped-file.patch
 d77a230e099ac26cf70acf4bf5c4a8446460f677857818027c16fd029292c249a24f31f7073e0388757cf567656e416b7f91af3bba62a85a2ffbdcf985c5050c  0110-avoid-simple-memory-dumps-via-ptrace.patch
