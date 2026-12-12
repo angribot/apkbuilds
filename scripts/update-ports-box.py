@@ -1,10 +1,7 @@
 #!/usr/bin/env python3
-from pathlib import Path
+from update import PACKAGES, update_source_archive
 
-from update import update_source_archive
-
-ROOT = Path(__file__).resolve().parents[1]
-APKBUILD = ROOT / "packages/ports-box/APKBUILD"
+APKBUILD = PACKAGES / "ports-box/APKBUILD"
 
 
 def main(argv=None):

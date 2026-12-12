@@ -6,7 +6,12 @@ import json
 import os
 import re
 import urllib.request
-from typing import NamedTuple
+from itertools import count
+from pathlib import Path
+from typing import Literal, NamedTuple, Optional
+
+PACKAGES = Path(__file__).resolve().parents[1] / "packages"
+Pagination = Literal["numbered", "implicit-first"]
 
 
 class ArchAsset(NamedTuple):
@@ -54,50 +59,75 @@ def declared_version(text):
     return match.group(1)
 
 
-def update_source_archive(repository, apkbuild, argv=None, *, tag_prefix="v"):
-    """Update a GitHub tag archive for the package origin containing apkbuild.
+def github_releases(repository, pagination: Optional[Pagination]):
+    url = f"https://api.github.com/repos/{repository}/releases?per_page=100"
+    numbered = pagination == "numbered"
 
-    repository is the GitHub owner/name; the archive basename is the origin's
-    directory name. Only non-draft, non-prerelease X.Y.Z releases with the
-    configured tag_prefix (default "v") qualify.
-    """
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args(argv)
+    def iter_releases():
+        for page in count(1):
+            suffix = f"&page={page}" if numbered or page > 1 else ""
+            batch = json.loads(download(url + suffix))
+            if pagination and not isinstance(batch, list):
+                if numbered:
+                    raise ValueError("invalid upstream releases response")
+                raise ValueError("unexpected GitHub releases response")
+            yield from batch
+            if not pagination or len(batch) < 100:
+                return
 
-    text = apkbuild.read_text()
-    releases = json.loads(download(
-        f"https://api.github.com/repos/{repository}/releases?per_page=100"
-    ))
-    candidates = []
+    return list(iter_releases()) if numbered else iter_releases()
+
+
+def newest_eligible_release(releases, pattern, *, skip_non_string_tags=False):
+    best = None
+    best_key = ()
     for release in releases:
         if not isinstance(release, dict) or release.get("draft") or release.get("prerelease"):
             continue
-        match = re.fullmatch(
-            rf"{re.escape(tag_prefix)}(\d+\.\d+\.\d+)", release.get("tag_name", "")
-        )
-        if match:
-            candidates.append((version_key(match.group(1)), match.group(1)))
-    if not candidates:
+        tag = release.get("tag_name", "")
+        if skip_non_string_tags and not isinstance(tag, str):
+            continue
+        if match := re.fullmatch(pattern, tag):
+            key = version_key(match.group(1))
+            if key > best_key:
+                best_key = key
+                best = match.group(1), tag
+    return best
+
+
+def update_source_archive(
+    repository, apkbuild, argv=None, *, origin=None, tag_prefix="v", tag_pattern=None,
+    pagination: Optional[Pagination] = None, skip_non_string_tags=False,
+    allow_no_eligible_release=False, validate_local_first=False,
+):
+    """Pin an eligible upstream release. Custom tag patterns capture the version in group 1."""
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args(argv)
+    text = apkbuild.read_text()
+    declared = declared_version(text) if validate_local_first else None
+    releases = github_releases(repository, pagination)
+    pattern = tag_pattern or rf"{re.escape(tag_prefix)}(\d+\.\d+\.\d+)"
+    best = newest_eligible_release(releases, pattern, skip_non_string_tags=skip_non_string_tags)
+    if not best and not allow_no_eligible_release:
         raise ValueError("no eligible upstream releases found")
-    version = max(candidates, key=lambda candidate: candidate[0])[1]
-    declared = declared_version(text)
-    if version_key(version) <= version_key(declared):
+    if declared is None:
+        declared = declared_version(text)
+    if not best or version_key(best[0]) <= version_key(declared):
         print(declared)
         return
 
-    source = download(
-        f"https://github.com/{repository}/archive/refs/tags/{tag_prefix}{version}.tar.gz"
-    )
+    version, tag = best
+    tags = f"https://github.com/{repository}/archive/refs/tags"
+    source = download(f"{tags}/{tag}.tar.gz")
     digest = hashlib.sha512(source).hexdigest()
     if args.check:
         raise SystemExit(f"update available: {version}")
 
-    origin = apkbuild.parent.name
+    origin = origin or apkbuild.parent.name
     text = bump_apkbuild_version(text, version)
     text = text.replace(
-        f"https://github.com/{repository}/archive/refs/tags/v$pkgver.tar.gz",
-        f"https://github.com/{repository}/archive/refs/tags/{tag_prefix}$pkgver.tar.gz",
+        f"{tags}/v$pkgver.tar.gz", f"{tags}/{tag_prefix}$pkgver.tar.gz",
     )
     pattern = rf"^[0-9a-f]{{128}}  {re.escape(origin)}-{re.escape(declared)}\.tar\.gz$"
     text, count = re.subn(
