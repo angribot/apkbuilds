@@ -5,9 +5,10 @@ import os
 import stat
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
@@ -17,6 +18,7 @@ sys.path.insert(0, str(SCRIPTS))
 SPEC = importlib.util.spec_from_file_location(
     "update_gnupg", SCRIPTS / "update-gnupg.py"
 )
+assert SPEC is not None and SPEC.loader is not None
 update = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(update)
 
@@ -32,7 +34,7 @@ if log:
         handle.write(" ".join(sys.argv[1:]) + "\\n")
 if "--import" in sys.argv[1:]:
     raise SystemExit(0)
-if Path(sys.argv[-1]).read_bytes() != b"source" or Path(sys.argv[-2]).read_bytes() != b"signature":
+if Path(sys.argv[-1]).read_bytes() != Path(os.environ["FAKE_SOURCE"]).read_bytes() or Path(sys.argv[-2]).read_bytes() != b"signature":
     raise SystemExit(1)
 status = os.environ.get("FAKE_GPG_STATUS", "")
 if status:
@@ -58,13 +60,23 @@ class UpdateGnupgTest(unittest.TestCase):
 
     def test_update_resets_revision_and_checksum(self):
         text = "pkgver=2.4.9\npkgrel=3\n" + "a" * 128 + "  gnupg-2.4.9.tar.bz2\n"
-        result = update.updated_apkbuild(text, "2.5.21", "b" * 128)
+        result = update.updated_apkbuild(text + "\tlibksba-dev>=1.7.0\n", "2.5.21", "b" * 128, "1.8.0")
+        self.assertIn("\tlibksba-dev>=1.8.0\n", result)
         self.assertIn("pkgver=2.5.21\npkgrel=0", result)
         self.assertIn("b" * 128 + "  gnupg-2.5.21.tar.bz2", result)
 
     def test_update_rejects_missing_checksum(self):
         with self.assertRaisesRegex(ValueError, "source checksum"):
-            update.updated_apkbuild("pkgver=2.4.9\npkgrel=0\n", "2.5.21", "b" * 128)
+            update.updated_apkbuild("pkgver=2.4.9\npkgrel=0\n", "2.5.21", "b" * 128, "1.8.0")
+
+
+def archive(name, data, mode):
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode=mode) as tar:
+        member = tarfile.TarInfo(name)
+        member.size = len(data)
+        tar.addfile(member, io.BytesIO(data))
+    return buffer.getvalue()
 
 
 class GnupgAuthenticationTest(unittest.TestCase):
@@ -84,27 +96,64 @@ class GnupgAuthenticationTest(unittest.TestCase):
             "FAKE_GPG_EXIT": "0",
         }
         self.apkbuild = Path(directory.name) / "APKBUILD"
-        self.original = "pkgver=2.4.9\npkgrel=3\n" + "a" * 128 + "  gnupg-2.4.9.tar.bz2\n"
+        self.source = archive("gnupg-2.5.21/configure.ac", b"NEED_KSBA_VERSION=1.8.0\n", "w:bz2")
+        self.env["FAKE_SOURCE"] = str(self.apkbuild.with_name("source"))
+        Path(self.env["FAKE_SOURCE"]).write_bytes(b"source")
+        self.versions = {"x86_64": "1.8.0-r0", "aarch64": "1.10.0-r1"}
+        self.original = "pkgver=2.4.9\npkgrel=3\n\tlibksba-dev\n" + "a" * 128 + "  gnupg-2.4.9.tar.bz2\n"
         self.apkbuild.write_text(self.original)
 
     def run_update(self, argv=()):
+        Path(self.env["FAKE_SOURCE"]).write_bytes(self.source)
         responses = {
             "https://gnupg.org/ftp/gcrypt/gnupg/": b'<a href="gnupg-2.5.21.tar.bz2">release</a>',
-            "https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.21.tar.bz2": b"source",
+            "https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.21.tar.bz2": self.source,
             "https://gnupg.org/ftp/gcrypt/gnupg/gnupg-2.5.21.tar.bz2.sig": b"signature",
         }
+        for arch, version in self.versions.items():
+            index = f"P:libksba-dev\nV:{version}\nA:{arch}\n\n".encode()
+            responses[f"https://dl-cdn.alpinelinux.org/alpine/edge/main/{arch}/APKINDEX.tar.gz"] = archive("APKINDEX", index, "w:gz")
         with mock.patch.object(update, "APKBUILD", self.apkbuild), \
                 mock.patch.object(update, "download", side_effect=responses.__getitem__), \
                 mock.patch.object(sys, "argv", ["update-gnupg.py", *argv]), \
                 mock.patch.dict(os.environ, self.env), redirect_stdout(io.StringIO()):
             update.main()
 
+    def test_defers_until_both_architectures_supply_libksba(self):
+        for arch in self.versions:
+            with self.subTest(arch=arch), mock.patch.dict(self.versions, {arch: "1.7.0-r9"}):
+                with redirect_stderr(io.StringIO()) as log:
+                    self.run_update()
+                self.assertEqual(self.apkbuild.read_text(), self.original)
+                self.assertIn("libksba-dev>=1.8.0", log.getvalue())
+                self.assertIn(arch, log.getvalue())
+
+    def test_rejects_unknown_ksba_requirement(self):
+        self.source = archive("gnupg-2.5.21/configure.ac", b"NEED_KSBA_VERSION=$min\n", "w:bz2")
+        with self.assertRaisesRegex(ValueError, "NEED_KSBA_VERSION"):
+            self.run_update()
+        self.assertEqual(self.apkbuild.read_text(), self.original)
+
+    def test_invalid_index_is_an_error_even_when_other_arch_is_behind(self):
+        self.versions = {"x86_64": "1.7.0-r0", "aarch64": "invalid"}
+        with self.assertRaisesRegex(ValueError, "libksba-dev.*aarch64"):
+            self.run_update(["--check"])
+        self.assertEqual(self.apkbuild.read_text(), self.original)
+
+    def test_rejects_ambiguous_libksba_versions(self):
+        for version in ("1.7.0-r0\nV:1.8.0-r0", "1.8.0-r0\nA:x86_64\n\nP:libksba-dev\nV:1.7.0-r0"):
+            with self.subTest(version=version):
+                self.versions["x86_64"] = version
+                with self.assertRaisesRegex(ValueError, "libksba-dev.*x86_64"):
+                    self.run_update()
+                self.assertEqual(self.apkbuild.read_text(), self.original)
+
     def test_main_updates_checksums_only_after_authentication(self):
         self.run_update()
         self.assertEqual(
             self.apkbuild.read_text(),
-            "pkgver=2.5.21\npkgrel=0\n"
-            + hashlib.sha512(b"source").hexdigest() + "  gnupg-2.5.21.tar.bz2\n",
+            "pkgver=2.5.21\npkgrel=0\n\tlibksba-dev>=1.8.0\n"
+            + hashlib.sha512(self.source).hexdigest() + "  gnupg-2.5.21.tar.bz2\n",
         )
         self.assertIn("--verify", self.log.read_text())
 

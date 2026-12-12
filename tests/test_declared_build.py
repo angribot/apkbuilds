@@ -43,6 +43,7 @@ class DeclaredBuildGuardTest(unittest.TestCase):
             "#!/bin/sh\n"
             "if [ \"$1\" = version ] && [ \"$2\" = -t ]; then\n"
             "  [ \"$3\" = 1.0.0-r1 ] && [ \"$4\" = 1.0.0-r0 ] && echo '>' && exit 0\n"
+            "  [ \"$3\" = 1.0.0-r0 ] && [ \"$4\" = 1.0.0-r1 ] && echo '<' && exit 0\n"
             "  echo '='\n"
             "fi\n"
         )
@@ -99,6 +100,46 @@ class DeclaredBuildGuardTest(unittest.TestCase):
         completed = self.run_guard()
 
         self.assertEqual(completed.returncode, 0, completed.stderr)
+
+    def prepare_rollback(self):
+        published = self.base
+        self.write_apkbuild("alpha", "1")
+        self.git("commit", "-qam", "upgrade alpha")
+        self.base = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("restore", f"--source={published}", "packages/alpha")
+        return published
+
+    def publish(self, revision):
+        snapshot = self.git("commit-tree", "HEAD^{tree}", "-m", f"Publish {revision}")
+        self.git("update-ref", "refs/remotes/origin/gh-pages", snapshot.stdout.strip())
+
+    def test_only_exact_published_inputs_can_replace_an_unpublished_upgrade(self):
+        self.publish(self.prepare_rollback())
+        completed = self.run_guard()
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+
+        (self.root / "packages/alpha/fix.patch").write_text("different patch\n")
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_cannot_downgrade_a_published_upgrade(self):
+        self.prepare_rollback()
+        self.publish(self.base)
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_cannot_restore_without_a_snapshot(self):
+        self.prepare_rollback()
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_rejects_a_symbolic_publication_revision(self):
+        self.prepare_rollback()
+        self.publish("HEAD~1")
+        self.assertNotEqual(self.run_guard().returncode, 0)
+
+    def test_rejects_matching_inputs_outside_base_history(self):
+        published = self.prepare_rollback()
+        unrelated = self.git("commit-tree", f"{published}^{{tree}}", "-m", "unrelated")
+        self.publish(unrelated.stdout.strip())
+        self.assertNotEqual(self.run_guard().returncode, 0)
 
     def test_renamed_package_input_checks_the_source_origin(self):
         self.git(
