@@ -78,7 +78,7 @@ jobs:
           LINT
       - name: Run unit tests
         run: python3 -m unittest discover -s tests
-      - name: Require a version increase for edited packages
+      - name: Require a version increase or exact restoration of published inputs
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
