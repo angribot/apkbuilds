@@ -12,6 +12,7 @@ from pathlib import Path
 from update import bump_apkbuild_version, declared_version, download, version_key
 
 BASE = "https://gnupg.org/ftp/gcrypt/gnupg"
+KSBA_VERSION = r"\d+\.\d+\.\d+"
 FINGERPRINTS = {
     "6DAA6E64A76D2840571B4902528897B826403ADA",
     "AC8E115BF73E2D8D47FA9908E98E9B2D19C6C8BD",
@@ -45,7 +46,7 @@ def archive_text(data, name):
 def required_ksba(source, version):
     configure = archive_text(source, f"gnupg-{version}/configure.ac")
     values = re.findall(r"^NEED_KSBA_VERSION=(.*)$", configure, re.MULTILINE)
-    if len(values) != 1 or not re.fullmatch(r"\d+\.\d+\.\d+", values[0]):
+    if len(values) != 1 or not re.fullmatch(KSBA_VERSION, values[0]):
         raise ValueError("invalid NEED_KSBA_VERSION in configure.ac")
     return values[0]
 
@@ -53,15 +54,15 @@ def required_ksba(source, version):
 def edge_ksba(arch):
     url = f"https://dl-cdn.alpinelinux.org/alpine/edge/main/{arch}/APKINDEX.tar.gz"
     index = archive_text(download(url), "APKINDEX")
-    for record in index.split("\n\n"):
-        if "P:libksba-dev" not in record.splitlines():
-            continue
-        fields = dict(line.split(":", 1) for line in record.splitlines())
-        match = re.fullmatch(r"(\d+\.\d+\.\d+)-r\d+", fields.get("V", ""))
-        if not match or fields.get("A") != arch:
-            raise ValueError(f"invalid libksba-dev entry for {arch}")
-        return match[1]
-    raise ValueError(f"libksba-dev missing from {arch} APKINDEX")
+    records = [r for r in index.split("\n\n") if "P:libksba-dev" in r.splitlines()]
+    if len(records) != 1:
+        raise ValueError(f"expected one libksba-dev entry for {arch}")
+    lines = records[0].splitlines()
+    fields = dict(line.split(":", 1) for line in lines)
+    match = re.fullmatch(rf"({KSBA_VERSION})-r\d+", fields.get("V", ""))
+    if len(fields) != len(lines) or not match or fields.get("A") != arch:
+        raise ValueError(f"invalid libksba-dev entry for {arch}")
+    return match[1]
 
 
 def updated_apkbuild(text, version, digest, minimum):

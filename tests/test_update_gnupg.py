@@ -140,6 +140,14 @@ class GnupgAuthenticationTest(unittest.TestCase):
             self.run_update(["--check"])
         self.assertEqual(self.apkbuild.read_text(), self.original)
 
+    def test_rejects_ambiguous_libksba_versions(self):
+        for version in ("1.7.0-r0\nV:1.8.0-r0", "1.8.0-r0\nA:x86_64\n\nP:libksba-dev\nV:1.7.0-r0"):
+            with self.subTest(version=version):
+                self.versions["x86_64"] = version
+                with self.assertRaisesRegex(ValueError, "libksba-dev.*x86_64"):
+                    self.run_update()
+                self.assertEqual(self.apkbuild.read_text(), self.original)
+
     def test_main_updates_checksums_only_after_authentication(self):
         self.run_update()
         self.assertEqual(
