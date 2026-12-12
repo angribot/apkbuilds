@@ -35,9 +35,9 @@ class SourceArchiveUpdaterTest(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.stdout = io.StringIO()
 
-    def run_update(self, argv=()):
+    def run_update(self, argv=(), **options):
         with redirect_stdout(self.stdout):
-            update.update_source_archive("owner/upstream", self.apkbuild, argv)
+            update.update_source_archive("owner/upstream", self.apkbuild, argv, **options)
 
     def test_updates_to_newest_eligible_release_and_preserves_patch_checksum(self):
         self.download.side_effect = [json.dumps([
@@ -75,6 +75,15 @@ class SourceArchiveUpdaterTest(unittest.TestCase):
         self.download.side_effect = [b"[]"]
         with self.assertRaisesRegex(ValueError, "no eligible upstream releases found"):
             self.run_update()
+        self.assertEqual(self.apkbuild.read_text(), self.original)
+
+    def test_skipping_non_string_tags_is_independent_of_allowing_no_release(self):
+        malformed = b'[{"tag_name": null}]'
+        self.download.side_effect = [malformed, malformed]
+        with self.assertRaises(TypeError):
+            self.run_update(allow_no_eligible_release=True)
+        with self.assertRaisesRegex(ValueError, "no eligible upstream releases found"):
+            self.run_update(skip_non_string_tags=True)
         self.assertEqual(self.apkbuild.read_text(), self.original)
 
     def test_check_downloads_archive_but_does_not_write(self):
