@@ -1,5 +1,5 @@
 pkgname=orbien
-pkgver=3.10.0
+pkgver=3.11.0
 pkgrel=0
 pkgdesc="Lightweight high-performance intranet tunneling client"
 url="https://github.com/orbien-org/orbien"
@@ -80,6 +80,6 @@ server_openrc() {
 }
 
 sha512sums="
-bfb7504f18db37edd014d01febc6a62db6d57cd4ee7c5806582c394ccab66eee3a4a8f62b333eea4bbcd89a312f28c55503d3e225db5132b20b5ee634bac9149  orbien-3.10.0.tar.gz
+8ce24defc87144ccfd2f61934cebbd736540f5969247fe85a8ce4a1fcc3c77744b3a0ce27d5be342e0e9c6d54a87f73b41c219452de22777365e9b4f410e1476  orbien-3.11.0.tar.gz
 8de7dbac30ee25a7ac4b9c33dda44a71d5832982ae9cf2dabf88ea5d245273633c52df24e3c9586f5c28fe6e5147c7dd06cccb15652ab811b5d7ceb7a8e0cfa3  orbien-server.initd
 "
