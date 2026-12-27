@@ -1,5 +1,5 @@
 pkgname=ports-box
-pkgver=0.6.0
+pkgver=0.7.0
 pkgrel=0
 pkgdesc="Linux TCP/UDP port forwarder with per-user traffic quotas"
 url="https://github.com/Yuu518/ports-box"
@@ -42,6 +42,6 @@ package() {
 }
 
 sha512sums="
-98b1af5580f116dab38ca91290d43db7346e156095ebd47d9a2edaa50869804777a2b27fd4583786766c2b640a55357c7f144881a310978102427177167b3385  ports-box-0.6.0.tar.gz
+b441b65aa27145c0e6a716782b9bd5b7da4b6e47421df56a37c59a99c68300fdb2cb72a3f81792ea791d22824688fc861cd5e3a439a415e05f447d249996e760  ports-box-0.7.0.tar.gz
 5cd1421a51c641106c4c7362a7f3fdf5d45f8556811b29085b35af2ef561ba5f44fae8074f9533927d78cc4f19bb5d684f47dc5486775826947d3081a34be665  ports-box.initd
 "
