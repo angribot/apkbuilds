@@ -1,5 +1,5 @@
 pkgname=tirith
-pkgver=0.5.1
+pkgver=0.5.4
 pkgrel=0
 pkgdesc="Terminal security for developers and AI agents"
 url="https://github.com/sheeki03/tirith"
@@ -72,7 +72,7 @@ package() {
 }
 
 sha512sums="
-877e0d48cc1c06a240a72003ea3862cafb794680d11daa6aca33fa5e392de45c82c02ff0fc883f8ac78d7150f1af15853a3bbbd517fefdabb5a8a677c3171833  tirith-0.5.1.tar.gz
+855e07c4cd87a0f5ce035f0edcf3d55617868c1251bba71e8dd3c31998bd03caf6dea614b87d309f5cddc6db6ca3dbe37efb8180f9ba9bba8bb3a30df85c3829  tirith-0.5.4.tar.gz
 1bf14eca4ade11ac79fc118d43bedc48a321eea8cd5a5f91f49c2989762512984381676ef5586986a5f6fa48824b908e6863818f32d0d4f261933372cef75b6d  0001-add-apk-install-method.patch
 e24c062b9d0ac5023a89deaca9e48529be495ba74887bd823940676cdf7d748a9d2b0cc172ea69d7e5079f51a8b999b08bb1c624b78c511deefe3e61b52e9fd5  0002-fix-musl-ioctl-request-types.patch
 "
